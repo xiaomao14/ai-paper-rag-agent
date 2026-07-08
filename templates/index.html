@@ -1,0 +1,95 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>AI Paper Q&A</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; padding: 20px; }
+        .container { max-width: 900px; margin: 0 auto; }
+        h1 { text-align: center; color: white; margin-bottom: 10px; font-size: 2em; }
+        .subtitle { text-align: center; color: rgba(255,255,255,0.9); margin-bottom: 30px; font-size: 1.1em; }
+        .chat-box { background: white; border-radius: 15px; padding: 25px; min-height: 400px; max-height: 500px; overflow-y: auto; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
+        .msg { margin-bottom: 20px; padding: 15px; border-radius: 12px; line-height: 1.6; }
+        .user { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; margin-left: 10%; }
+        .bot { background: #f8f9fa; margin-right: 10%; border-left: 4px solid #667eea; }
+        .input-area { display: flex; gap: 10px; margin-top: 20px; }
+        input { flex: 1; padding: 15px; border: 2px solid #ddd; border-radius: 10px; font-size: 16px; transition: border-color 0.3s; }
+        input:focus { outline: none; border-color: #667eea; }
+        button { padding: 15px 30px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 10px; cursor: pointer; font-size: 16px; font-weight: bold; transition: transform 0.2s; }
+        button:hover { transform: scale(1.05); }
+        button:disabled { background: #ccc; cursor: not-allowed; transform: none; }
+        .loading { text-align: center; color: #667eea; padding: 20px; font-style: italic; }
+        .sources { margin-top: 15px; padding: 12px; background: #fff3cd; border-radius: 8px; font-size: 14px; border-left: 4px solid #ffc107; }
+        .error { background: #f8d7da; color: #721c24; border-left: 4px solid #dc3545; }
+        pre { white-space: pre-wrap; word-wrap: break-word; font-family: inherit; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>AI 论文问答助手</h1>
+        <p class="subtitle">基于 RAG 的多Agent方向论文智能问答系统</p>
+        <div class="chat-box" id="chatBox"></div>
+        <div class="input-area">
+            <input type="text" id="question" placeholder="输入你的问题..." onkeypress="if(event.key==='Enter')send()">
+            <button onclick="send()" id="sendBtn">发送</button>
+        </div>
+    </div>
+    <script>
+        async function send() {
+            const input = document.getElementById('question');
+            const btn = document.getElementById('sendBtn');
+            const chatBox = document.getElementById('chatBox');
+            const q = input.value.trim();
+            if (!q) return;
+            
+            // 显示用户问题
+            chatBox.innerHTML += '<div class="msg user"><strong>问：</strong>' + esc(q) + '</div>';
+            input.value = '';
+            btn.disabled = true;
+            
+            // 显示加载中
+            const lid = 'ld-' + Date.now();
+            chatBox.innerHTML += '<div class="loading" id="' + lid + '">🤔 AI 正在思考中...</div>';
+            chatBox.scrollTop = chatBox.scrollHeight;
+            
+            try {
+                console.log('Sending query:', q);
+                const resp = await fetch('/ask', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json; charset=utf-8'},
+                    body: JSON.stringify({query: q}),
+                });
+                document.getElementById(lid).remove();
+                console.log('Response status:', resp.status);
+                
+                if (!resp.ok) {
+                    const err = await resp.json();
+                    chatBox.innerHTML += '<div class="msg bot error"><strong>错误：</strong>' + esc(err.detail) + '</div>';
+                } else {
+                    const data = await resp.json();
+                    console.log('Response data:', data);
+                    let html = '<div class="msg bot"><strong>答：</strong><pre>' + esc(data.answer) + '</pre>';
+                    if (data.sources && data.sources.length) {
+                        html += '<div class="sources"><strong>📚 引用来源:</strong><br>' + data.sources.join('<br>') + '</div>';
+                    }
+                    html += '</div>';
+                    chatBox.innerHTML += html;
+                }
+            } catch (e) {
+                document.getElementById(lid).remove();
+                chatBox.innerHTML += '<div class="msg bot error"><strong>请求失败：</strong>' + esc(e.message) + '</div>';
+                console.error('Fetch error:', e);
+            }
+            btn.disabled = false;
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+        
+        function esc(t) { 
+            const d = document.createElement('div'); 
+            d.textContent = t; 
+            return d.innerHTML; 
+        }
+    </script>
+</body>
+</html>

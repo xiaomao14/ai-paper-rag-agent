@@ -1,0 +1,47 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+*.so
+.Python
+build/
+dist/
+eggs/
+.eggs/
+wheels/
+*.egg-info/
+
+# Virtual Environment
+.venv/
+venv/
+ENV/
+
+# Env files (API Keys!)
+.env
+.env.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Data (too large, users download their own)
+papers/*.pdf
+storage/
+
+# Test cache
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Backup / temp files
+*.bak
+*.tmp
+fix_*.py
+_regen_*.py
+
+# Empty dirs
+utils/

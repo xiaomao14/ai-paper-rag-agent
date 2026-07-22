@@ -9,7 +9,7 @@ import os
 sys.path.insert(0, os.path.dirname(__file__))
 
 from src.vector_store import VectorStoreManager
-from src.rag_chain import create_chatbot
+from src.rag_chain import create_chatbot, ENABLE_RERANK, ENABLE_VALIDATOR
 
 app = FastAPI(title="AI 论文问答助手", version="1.0")
 
@@ -31,19 +31,21 @@ vstore = None
 async def startup():
     global chatbot, vstore
     print("[INFO] 初始化 RAG 系统...")
+    print(f"[CONFIG] ENABLE_RERANK = {ENABLE_RERANK}")
+    print(f"[CONFIG] ENABLE_CITATION_VALIDATOR = {ENABLE_VALIDATOR}")
+    
     vstore = VectorStoreManager(persist_dir="storage/chroma_db")
-    retriever = vstore.get_retriever(k=5)
+    
+    # Rerank 模式下检索 top_k=10,否则 top_k=5
+    retriever_k = 10 if ENABLE_RERANK else 5
+    retriever = vstore.get_retriever(k=retriever_k)
+    
     chatbot = create_chatbot(retriever)
     print("[OK] RAG 系统初始化完成")
 
 
 class Question(BaseModel):
     query: str
-
-
-class Answer(BaseModel):
-    answer: str
-    sources: List[str]
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -55,7 +57,12 @@ async def index():
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "papers": 20}
+    return {
+        "status": "ok",
+        "papers": 20,
+        "rerank_enabled": ENABLE_RERANK,
+        "validator_enabled": ENABLE_VALIDATOR,
+    }
 
 
 @app.post("/ask")
@@ -63,13 +70,17 @@ async def ask_question(question: Question):
     global chatbot
     if not chatbot:
         raise HTTPException(status_code=503, detail="系统未初始化")
-    
+
     try:
         result = chatbot.ask(question.query)
-        return Answer(
-            answer=result["answer"],
-            sources=result["sources"],
-        )
+        return {
+            "answer": result["answer"],
+            "sources": result["sources"],
+            "original_query": result["original_query"],
+            "rewritten_query": result["rewritten_query"],
+            "rerank_info": result.get("rerank_info", {}),
+            "validator_info": result.get("validator_info", {}),
+        }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

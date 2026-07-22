@@ -1,4 +1,4 @@
-import os
+﻿import os
 from typing import List
 
 from dotenv import load_dotenv
@@ -44,6 +44,12 @@ class VectorStoreManager:
         print(f"[OK] Saved {len(documents)} documents to {self.persist_dir}")
 
     def get_retriever(self, k=5):
+        """
+        获取检索器
+        
+        参数:
+            k: 返回的文档数量 (默认5, Rerank模式下建议10)
+        """
         if self.vectorstore is None:
             self.vectorstore = Chroma(
                 persist_directory=self.persist_dir,
@@ -53,6 +59,13 @@ class VectorStoreManager:
         return self.vectorstore.as_retriever(search_type="similarity", search_kwargs={"k": k})
 
     def search(self, query, k=5):
+        """
+        直接搜索
+        
+        参数:
+            query: 搜索查询
+            k: 返回数量
+        """
         if self.vectorstore is None:
             self.vectorstore = Chroma(
                 persist_directory=self.persist_dir,

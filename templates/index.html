@@ -9,7 +9,7 @@
         .container { max-width: 900px; margin: 0 auto; }
         h1 { text-align: center; color: white; margin-bottom: 10px; font-size: 2em; }
         .subtitle { text-align: center; color: rgba(255,255,255,0.9); margin-bottom: 30px; font-size: 1.1em; }
-        .chat-box { background: white; border-radius: 15px; padding: 25px; min-height: 400px; max-height: 500px; overflow-y: auto; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
+        .chat-box { background: white; border-radius: 15px; padding: 25px; min-height: 400px; max-height: 600px; overflow-y: auto; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
         .msg { margin-bottom: 20px; padding: 15px; border-radius: 12px; line-height: 1.6; }
         .user { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; margin-left: 10%; }
         .bot { background: #f8f9fa; margin-right: 10%; border-left: 4px solid #667eea; }
@@ -21,6 +21,126 @@
         button:disabled { background: #ccc; cursor: not-allowed; transform: none; }
         .loading { text-align: center; color: #667eea; padding: 20px; font-style: italic; }
         .sources { margin-top: 15px; padding: 12px; background: #fff3cd; border-radius: 8px; font-size: 14px; border-left: 4px solid #ffc107; }
+
+        /* Query Rewrite 调试信息样式 */
+        .debug-panel {
+            margin-top: 10px;
+            padding: 12px;
+            background: #e8f5e9;
+            border-radius: 8px;
+            font-size: 13px;
+            border-left: 4px solid #4caf50;
+        }
+        .debug-panel .label {
+            font-weight: bold;
+            color: #2e7d32;
+            margin-bottom: 4px;
+        }
+        .debug-panel .query-text {
+            color: #333;
+            margin-bottom: 8px;
+            word-break: break-all;
+        }
+        .debug-panel .arrow {
+            text-align: center;
+            color: #4caf50;
+            font-size: 16px;
+            margin: 4px 0;
+        }
+
+        /* Rerank 调试信息样式 */
+        .rerank-panel {
+            margin-top: 10px;
+            padding: 12px;
+            background: #e3f2fd;
+            border-radius: 8px;
+            font-size: 13px;
+            border-left: 4px solid #2196f3;
+        }
+        .rerank-panel .label {
+            font-weight: bold;
+            color: #1565c0;
+            margin-bottom: 4px;
+        }
+        .rerank-panel .score-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 0;
+            border-bottom: 1px dashed #90caf9;
+        }
+        .rerank-panel .score-item:last-child {
+            border-bottom: none;
+        }
+        .rerank-panel .rank { color: #1565c0; font-weight: bold; }
+        .rerank-panel .score { color: #ff9800; font-weight: bold; }
+
+        /* Citation Validator 样式 */
+        .validator-panel {
+            margin-top: 10px;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+        .validator-panel.high {
+            background: #e8f5e9;
+            border-left: 4px solid #4caf50;
+        }
+        .validator-panel.medium {
+            background: #fff3e0;
+            border-left: 4px solid #ff9800;
+        }
+        .validator-panel.low {
+            background: #ffebee;
+            border-left: 4px solid #f44336;
+        }
+        .validator-panel .label {
+            font-weight: bold;
+            margin-bottom: 4px;
+        }
+        .validator-panel.high .label { color: #2e7d32; }
+        .validator-panel.medium .label { color: #e65100; }
+        .validator-panel.low .label { color: #c62828; }
+        .validator-panel .score-display {
+            font-size: 24px;
+            font-weight: bold;
+            text-align: center;
+            margin: 8px 0;
+        }
+        .validator-panel.high .score-display { color: #4caf50; }
+        .validator-panel.medium .score-display { color: #ff9800; }
+        .validator-panel.low .score-display { color: #f44336; }
+        .validator-panel .claim-list {
+            margin-top: 8px;
+            padding: 8px;
+            background: rgba(255,255,255,0.5);
+            border-radius: 4px;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+        .validator-panel .claim-item {
+            padding: 4px 0;
+            border-bottom: 1px dashed rgba(0,0,0,0.1);
+        }
+        .validator-panel .claim-item:last-child {
+            border-bottom: none;
+        }
+        .validator-panel .claim-badge {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: bold;
+            margin-right: 6px;
+        }
+        .validator-panel .badge-supported {
+            background: #c8e6c9;
+            color: #2e7d32;
+        }
+        .validator-panel .badge-unsupported {
+            background: #ffcdd2;
+            color: #c62828;
+        }
+
         .error { background: #f8d7da; color: #721c24; border-left: 4px solid #dc3545; }
         pre { white-space: pre-wrap; word-wrap: break-word; font-family: inherit; }
     </style>
@@ -42,17 +162,17 @@
             const chatBox = document.getElementById('chatBox');
             const q = input.value.trim();
             if (!q) return;
-            
+
             // 显示用户问题
             chatBox.innerHTML += '<div class="msg user"><strong>问：</strong>' + esc(q) + '</div>';
             input.value = '';
             btn.disabled = true;
-            
+
             // 显示加载中
             const lid = 'ld-' + Date.now();
             chatBox.innerHTML += '<div class="loading" id="' + lid + '">🤔 AI 正在思考中...</div>';
             chatBox.scrollTop = chatBox.scrollHeight;
-            
+
             try {
                 console.log('Sending query:', q);
                 const resp = await fetch('/ask', {
@@ -62,14 +182,96 @@
                 });
                 document.getElementById(lid).remove();
                 console.log('Response status:', resp.status);
-                
+
                 if (!resp.ok) {
                     const err = await resp.json();
                     chatBox.innerHTML += '<div class="msg bot error"><strong>错误：</strong>' + esc(err.detail) + '</div>';
                 } else {
                     const data = await resp.json();
                     console.log('Response data:', data);
+
                     let html = '<div class="msg bot"><strong>答：</strong><pre>' + esc(data.answer) + '</pre>';
+
+                    // 显示 Query Rewrite 调试信息
+                    if (data.original_query || data.rewritten_query) {
+                        html += '<div class="debug-panel">';
+                        html += '<div class="label">🔍 Query Rewrite (检索优化)</div>';
+                        html += '<div class="query-text"><strong>原始问题：</strong>' + esc(data.original_query) + '</div>';
+                        html += '<div class="arrow">⬇️  LLM 优化后 ⬇️</div>';
+                        html += '<div class="query-text"><strong>改写后查询：</strong>' + esc(data.rewritten_query) + '</div>';
+                        html += '</div>';
+                    }
+
+                    // 显示 Rerank 调试信息
+                    if (data.rerank_info && data.rerank_info.enabled) {
+                        html += '<div class="rerank-panel">';
+                        html += '<div class="label">🎯 Rerank (重排序)</div>';
+                        html += '<div class="query-text"><strong>候选数量：</strong>' + data.rerank_info.initial_count + ' → 精选 ' + data.rerank_info.final_count + ' 个</div>';
+                        
+                        if (data.rerank_info.scores && data.rerank_info.scores.length > 0) {
+                            html += '<div style="margin-top:8px"><strong>📊 打分排名:</strong></div>';
+                            for (const [rank, score] of data.rerank_info.scores) {
+                                html += '<div class="score-item">';
+                                html += '<span class="rank">#' + rank + '</span>';
+                                html += '<span class="score">' + score.toFixed(1) + '/10</span>';
+                                html += '</div>';
+                            }
+                        }
+                        html += '</div>';
+                    } else if (data.rerank_info && !data.rerank_info.enabled) {
+                        html += '<div class="rerank-panel" style="background:#f5f5f5;border-left-color:#999;">';
+                        html += '<div class="label">🎯 Rerank</div>';
+                        html += '<div class="query-text" style="color:#999;">未启用 (使用向量检索直接排序)</div>';
+                        html += '</div>';
+                    }
+
+                    // 显示 Citation Validator 调试信息
+                    if (data.validator_info && data.validator_info.enabled) {
+                        const score = data.validator_info.faithfulness_score;
+                        let level = 'low';
+                        let levelText = '低忠实度';
+                        if (score >= 80) {
+                            level = 'high';
+                            levelText = '高忠实度 ✓';
+                        } else if (score >= 60) {
+                            level = 'medium';
+                            levelText = '中等忠实度';
+                        }
+                        
+                        html += '<div class="validator-panel ' + level + '">';
+                        html += '<div class="label">✅ Citation Validator (引用验证)</div>';
+                        html += '<div class="score-display">' + score.toFixed(0) + '/100 - ' + levelText + '</div>';
+                        
+                        // 显示 unsupported claims
+                        if (data.validator_info.unsupported_claims && data.validator_info.unsupported_claims.length > 0) {
+                            html += '<div style="margin-top:8px"><strong>⚠️ 无来源支持的声明 (' + data.validator_info.unsupported_claims.length + '):</strong></div>';
+                            html += '<div class="claim-list">';
+                            for (const claim of data.validator_info.unsupported_claims) {
+                                html += '<div class="claim-item">';
+                                html += '<span class="claim-badge badge-unsupported">无来源</span>';
+                                html += esc(claim.claim || claim);
+                                html += '</div>';
+                            }
+                            html += '</div>';
+                        }
+                        
+                        // 显示 supported claims
+                        if (data.validator_info.supported_claims && data.validator_info.supported_claims.length > 0) {
+                            html += '<div style="margin-top:8px"><strong>✓ 有来源支持的声明 (' + data.validator_info.supported_claims.length + '):</strong></div>';
+                            html += '<div class="claim-list">';
+                            for (const claim of data.validator_info.supported_claims) {
+                                html += '<div class="claim-item">';
+                                html += '<span class="claim-badge badge-supported">有来源</span>';
+                                html += esc(claim.claim || claim);
+                                html += ' <small>(' + esc(claim.source || '') + ')</small>';
+                                html += '</div>';
+                            }
+                            html += '</div>';
+                        }
+                        
+                        html += '</div>';
+                    }
+
                     if (data.sources && data.sources.length) {
                         html += '<div class="sources"><strong>📚 引用来源:</strong><br>' + data.sources.join('<br>') + '</div>';
                     }
@@ -84,11 +286,11 @@
             btn.disabled = false;
             chatBox.scrollTop = chatBox.scrollHeight;
         }
-        
-        function esc(t) { 
-            const d = document.createElement('div'); 
-            d.textContent = t; 
-            return d.innerHTML; 
+
+        function esc(t) {
+            const d = document.createElement('div');
+            d.textContent = t;
+            return d.innerHTML;
         }
     </script>
 </body>

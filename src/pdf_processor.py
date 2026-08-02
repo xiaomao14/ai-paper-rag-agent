@@ -22,7 +22,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 class PaperProcessor:
     """论文处理器: 解析 PDF -> 分段 -> 返回 Document 列表"""
 
-    def __init__(self, chunk_size: int = 500, chunk_overlap: int = 50):
+    def __init__(self, chunk_size: int = 1000, chunk_overlap: int = 100):
         """
         参数:
             chunk_size: 每个 chunk 的最大字符数

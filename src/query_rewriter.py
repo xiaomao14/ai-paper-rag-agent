@@ -19,13 +19,18 @@ import os
 from typing import Optional
 
 from dotenv import load_dotenv
-from langchain_openai import ChatOpenAI
-from langchain_core.prompts import ChatPromptTemplate
+
+# 尝试导入 ChatOpenAI
+try:
+    from langchain_openai import ChatOpenAI
+    from langchain_core.prompts import ChatPromptTemplate
+
+    HAS_OPENAI = True
+except ImportError:
+    HAS_OPENAI = False
 
 load_dotenv()
 
-
-# Query Rewrite 专用 Prompt
 REWRITE_PROMPT = ChatPromptTemplate.from_messages([
     ("system", """你是一个检索优化专家。用户想从论文库中查找资料,但他的问题可能不够精确。
 
@@ -44,45 +49,31 @@ REWRITE_PROMPT = ChatPromptTemplate.from_messages([
 
 
 class QueryRewriter:
-    """Query 改写器: 将用户问题优化为更适合检索的形式"""
-
     def __init__(self):
-        """初始化 LLM"""
-        api_key = os.getenv("OPENAI_API_KEY", "")
-        base_url = os.getenv("OPENAI_BASE_URL", "https://open.bigmodel.cn/api/paas/v4")
-
-        self.llm = ChatOpenAI(
-            api_key=api_key,
-            base_url=base_url,
-            model=os.getenv("CHAT_MODEL", "glm-4-flash"),
-            temperature=0.0,
-            streaming=False,
-            timeout=30,
-            max_retries=1,
-        )
-
-        self.rewrite_chain = REWRITE_PROMPT | self.llm
+        # 不联网了，直接跳过 LLM，只做简单的关键词增强
+        self.llm = None
+        print("[INFO] Query Rewiter: 未连接 LLM，使用原始查询")
 
     def rewrite(self, query: str) -> str:
-        """
-        改写查询语句。
+        """降级模式：直接返回原始查询（不做 LLM 重写）"""
+        # 如果想简单增强，可以加关键词：
+        # 例如："多智能体" -> "multi-agent, MAS, Multi-Agent System"
+        enhanced_queries = {
+            "强化学习": "reinforcement learning, RL, Markov decision process",
+            "多智能体": "multi-agent, MAS, Multi-Agent System",
+            "RAG": "Retrieval-Augmented Generation, 检索增强生成",
+            "向量": "vector, embedding, semantic search",
+        }
 
-        参数:
-            query: 用户原始问题
+        # 简单关键词增强
+        for key, enhancement in enhanced_queries.items():
+            if key in query:
+                if enhancement not in query:
+                    query += f" ({enhancement})"
+                break
 
-        返回:
-            优化后的检索查询语句
-        """
-        try:
-            response = self.rewrite_chain.invoke({"query": query})
-            rewritten = response.content.strip()
-            rewritten = rewritten.strip('\"').strip("'")
-            return rewritten
-        except Exception as e:
-            print(f"[WARN] Query rewrite failed: {e}, using original query")
-            return query
+        return query
 
 
 def create_query_rewriter() -> QueryRewriter:
-    """便捷函数: 创建 Query 改写器"""
     return QueryRewriter()

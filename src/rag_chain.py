@@ -1,4 +1,4 @@
-﻿"""RAG 问答链模块
+"""RAG 问答链模块
 
 功能:
 1. 构建完整的 RAG 流水线: 
@@ -149,7 +149,8 @@ class RAGChatbot:
             (最终文档列表, rerank_info)
         """
         # Step 1: 向量检索 top_k=10
-        documents = self.retriever.get_relevant_documents(query)
+        retrieved = self.retriever.invoke(query)
+        documents = retrieved
         initial_count = len(documents)
         print(f"[RETRIEVE] 向量检索返回 {initial_count} 个候选")
         
@@ -181,15 +182,17 @@ class RAGChatbot:
 
     def _generate_with_docs(self, query: str, documents: List[Document]) -> dict:
         """
-        使用指定文档生成答案
-        
-        参数:
-            query: 查询语句
-            documents: 文档列表
-            
-        返回:
-            {answer, source_documents}
+        使用指定文档生成答案（不依赖临时向量库）
         """
+        # 将所有文档的内容拼接为上下文
+        context_parts = []
+        for doc in documents:
+            title = doc.metadata.get("paper_title", "Unknown")
+            context_parts.append(f"[来源: {title}]\n{doc.page_content}")
+
+        context = "\n\n---\n\n".join(context_parts)
+
+        # 构建 LLM
         api_key = os.getenv("OPENAI_API_KEY", "")
         base_url = os.getenv("OPENAI_BASE_URL", "https://open.bigmodel.cn/api/paas/v4")
 
@@ -203,29 +206,15 @@ class RAGChatbot:
             max_retries=2,
         )
 
-        # 将 final_docs 包装成临时 retriever
-        from langchain_community.vectorstores import Chroma
-        
-        temp_vectorstore = Chroma.from_documents(
-            documents=documents,
-            embedding=self.retriever.vectorstore.embedding_function,
-            collection_name="temp_generated",
-        )
-        temp_retriever = temp_vectorstore.as_retriever()
-        
-        # 构建新的 chain
-        temp_chain = RetrievalQA.from_chain_type(
-            llm=llm,
-            chain_type="stuff",
-            retriever=temp_retriever,
-            chain_type_kwargs={"prompt": QUESTION_PROMPT},
-            return_source_documents=True,
-        )
+        # 构造完整 prompt
+        full_prompt = QUESTION_PROMPT.format(context=context, question=query)
 
-        result = temp_chain.invoke({"query": query})
+        # 生成答案
+        response = llm.invoke(full_prompt)
+
         return {
-            "result": result.get("result", ""),
-            "source_documents": result.get("source_documents", []),
+            "result": response.content,
+            "source_documents": documents,
         }
 
     def ask(self, question: str) -> dict:

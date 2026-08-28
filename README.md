@@ -1,5 +1,4 @@
 
-```markdown
 # AI Paper RAG Assistant v2.0
 
 **基于 RAG（检索增强生成）的多 Agent 方向论文智能问答系统**

@@ -1,8 +1,3 @@
-﻿我来帮你！**直接把下面的全部内容复制到 README.md 文件中**，不用自己动手写！
-
----
-
-## 📋 请全选并复制以下内容：
 
 ```markdown
 # AI Paper RAG Assistant v2.0
